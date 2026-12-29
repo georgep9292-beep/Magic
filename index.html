@@ -1,1 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Veil of Eldoria — Expanded World</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#101a25;color:#f4ead6;font-family:Georgia,serif}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:linear-gradient(135deg,rgba(18,30,43,.88),rgba(35,42,49,.78));border:1px solid rgba(220,190,126,.55);box-shadow:0 8px 30px #0007;border-radius:12px;backdrop-filter:blur(7px)}
+#brand{position:absolute;top:14px;left:14px;padding:10px 14px}
+#brand strong{display:block;letter-spacing:2px;font-size:14px;color:#e7c98a}
+#brand small{color:#c5c2b9;font:11px Arial,sans-serif}
+#objective{position:absolute;top:14px;right:14px;padding:12px 15px;width:min(270px,48vw)}
+#objective b{color:#e7c98a;font-size:13px}#objective div{font:12px/1.45 Arial,sans-serif;margin-top:5px;color:#eee}
+#spellbar{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:8px}
+.spell{min-width:68px;text-align:center;padding:8px 10px;border-radius:8px;border:1px solid #a88b5a;background:#172638df;font:11px Arial,sans-serif}
+.spell span{display:block;font-size:18px;margin-bottom:3px}
+#hint{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);color:#f6e8c8;text-shadow:0 2px 4px #000;font:12px Arial,sans-serif;text-align:center;width:90%}
+#message{position:absolute;top:27%;left:50%;transform:translate(-50%,-50%);padding:12px 20px;opacity:0;transition:opacity .25s;text-align:center;max-width:80%}
+#message.show{opacity:1}
+#mobile{display:none;position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;bottom:26px;left:22px;width:116px;height:116px;border-radius:50%;background:#d8d0bb22;border:1px solid #e8d4a466;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#e4c78b99;border:1px solid #f5dfac;left:33px;top:33px}
+.touchbtn{position:absolute;right:22px;bottom:32px;width:66px;height:66px;border-radius:50%;background:#243b55dd;border:1px solid #e4c78b;color:#fff1d2;font-size:22px;pointer-events:auto;touch-action:none}
+#interact{right:98px;bottom:104px;width:54px;height:54px;font-size:16px}
+#cast{right:24px;bottom:116px}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,#273d4cdd,#0a121dee);z-index:5}
+#start .card{width:min(520px,90vw);padding:28px;text-align:center}
+#start h1{margin:0 0 8px;color:#e9cf98;letter-spacing:3px;font-size:clamp(23px,5vw,36px)}
+#start p{color:#e0ded6;line-height:1.55;font:14px/1.6 Arial,sans-serif}
+#start button{margin-top:10px;padding:13px 25px;background:#b28b4d;border:0;border-radius:8px;color:#171b20;font-weight:bold;font-size:15px}
+@media(pointer:coarse){#mobile{display:block}#hint{bottom:158px}#spellbar{bottom:10px;left:55%}.spell{min-width:52px;padding:6px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="brand" class="panel"><strong>THE VEIL OF ELDORIA</strong><small>AN ANCIENT MAGIC AWAKENS</small></div>
+ <div id="objective" class="panel"><b>FIRST LESSON</b><div>Explore the vast academy grounds, enter the castle and follow the lantern road to distant Moonfall Village.</div></div>
+ <div id="hint">WASD / joystick to move · Drag to look · E to interact · Tap ✦ to cast</div>
+ <div id="spellbar" class="panel"><div class="spell"><span>✦</span>Emberbolt</div><div class="spell"><span>❄</span>Frostbind</div><div class="spell"><span>◈</span>Arcane Shield</div></div>
+ <div id="message" class="panel"></div>
+</div>
+<div id="mobile"><div id="stick"><div id="knob"></div></div><button id="interact" class="touchbtn">E</button><button id="cast" class="touchbtn">✦</button></div>
+<div id="start"><div class="card panel"><h1>THE VEIL OF ELDORIA</h1><p>A vast magical world awaits.<br>Explore the academy, enter the castle and journey along the lantern road to Moonfall Village.</p><p><b>Enhanced Prototype · Academy Courtyard</b><br>Best experienced in landscape mode.</p><button id="begin">ENTER THE ACADEMY</button></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9aaeb8);
+scene.fog=new THREE.FogExp2(0x9aaeb8,.0028);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+renderer.setClearColor(0x9aaeb8);
+document.body.appendChild(renderer.domElement);
+
+// Soft environmental lighting and warm late-afternoon sun.
+scene.add(new THREE.HemisphereLight(0xdcecff,0x514638,1.55));
+const sun=new THREE.DirectionalLight(0xffdfb1,2.65);
+sun.position.set(-18,30,12);sun.castShadow=true;
+sun.shadow.mapSize.set(1536,1536);
+sun.shadow.camera.left=-38;sun.shadow.camera.right=38;sun.shadow.camera.top=38;sun.shadow.camera.bottom=-38;
+sun.shadow.bias=-.00025;sun.shadow.normalBias=.025;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9cc8e8,.55);fill.position.set(15,12,-10);scene.add(fill);
+
+// Procedural, non-repeating surface maps generated locally in the browser.
+function makeStoneTexture(base='#89877d',seed=1){
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,256,256);
+ let s=seed;const rand=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+ for(let i=0;i<2100;i++){const v=Math.floor(rand()*70);g.fillStyle=`rgba(${v},${v},${v},${.035+rand()*.10})`;g.fillRect(rand()*256,rand()*256,1+rand()*5,1+rand()*3)}
+ for(let y=0;y<256;y+=64){g.strokeStyle='rgba(35,34,30,.19)';g.lineWidth=2;g.beginPath();g.moveTo(0,y+rand()*10);g.lineTo(256,y+rand()*10);g.stroke()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function makeGroundTexture(){
+ const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');
+ g.fillStyle='#526b50';g.fillRect(0,0,512,512);
+ let s=81;const rand=()=>{s=(s*1103515245+12345)>>>0;return s/4294967296};
+ for(let i=0;i<15000;i++){const r=rand(),x=rand()*512,y=rand()*512;g.fillStyle=r>.75?'rgba(130,128,91,.18)':r>.4?'rgba(28,57,38,.22)':'rgba(174,157,103,.09)';g.beginPath();g.ellipse(x,y,1+rand()*4,1+rand()*2,rand()*3,0,Math.PI*2);g.fill()}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(9,9);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const stoneTex=makeStoneTexture(),pavingTex=makeStoneTexture('#777a78',8);
+const groundTex=makeGroundTexture();
+const stone=new THREE.MeshStandardMaterial({color:0xffffff,map:stoneTex,roughness:.92});
+const darkStone=new THREE.MeshStandardMaterial({color:0x555d61,map:pavingTex,roughness:.88});
+const roofMat=new THREE.MeshStandardMaterial({color:0x394b59,roughness:.78});
+const grass=new THREE.MeshStandardMaterial({color:0xffffff,map:groundTex,roughness:1});
+const gold=new THREE.MeshStandardMaterial({color:0xc29b58,roughness:.32,metalness:.48});
+const wood=new THREE.MeshStandardMaterial({color:0x62452f,roughness:.9});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(720,720,1,1),grass);
+ground.rotation.x=-Math.PI/2;ground.position.y=-.14;ground.receiveShadow=true;scene.add(ground);
+const courtyard=new THREE.Mesh(new THREE.PlaneGeometry(34,30),new THREE.MeshStandardMaterial({color:0xffffff,map:pavingTex,roughness:.88}));
+courtyard.rotation.x=-Math.PI/2;courtyard.position.set(0,.006,0);courtyard.receiveShadow=true;scene.add(courtyard);
+
+function box(x,y,z,sx,sy,sz,material=stone,cast=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m;
+}
+function cylinder(x,y,z,r1,r2,h,material=stone,segments=12){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+function contactShadow(x,z,sx,sz,opacity=.22){
+ const m=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0x151b1c,transparent:true,opacity,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.position.set(x,.012,z);m.scale.set(sx,sz,1);scene.add(m);return m;
+}
+function tree(x,z,s=1){
+ cylinder(x,.9*s,z,.22*s,.32*s,1.8*s,wood,8);
+ const foliage=new THREE.MeshStandardMaterial({color:0x365b49,roughness:1});
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.25*s,1),foliage);crown.position.set(x,2.15*s,z);crown.castShadow=true;scene.add(crown);
+ const crown2=new THREE.Mesh(new THREE.IcosahedronGeometry(.8*s,1),new THREE.MeshStandardMaterial({color:0x456b51,roughness:1}));
+ crown2.position.set(x+.55*s,2.3*s,z+.1*s);crown2.castShadow=true;scene.add(crown2);contactShadow(x,z,1.15*s,.85*s,.18);
+}
+function tower(x,z,h=13){
+ cylinder(x,h/2,z,2.1,2.4,h,stone,8);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(2.8,3.8,8),roofMat);roof.position.set(x,h+1.8,z);roof.castShadow=true;scene.add(roof);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2;box(x+Math.cos(a)*2.12,h*.58,z+Math.sin(a)*2.12,.22,2.4,.22,darkStone)}
+}
+function arch(x,z){
+ box(x,4,z,8,1,1.2,darkStone);box(x-3.5,2,z,.9,4,1.2,stone);box(x+3.5,2,z,.9,4,1.2,stone);
+ const curve=new THREE.Mesh(new THREE.TorusGeometry(3.05,.42,8,24,Math.PI),stone);curve.rotation.z=Math.PI;curve.position.set(x,2,z);curve.castShadow=true;scene.add(curve);
+}
+// Academy facade, wings, and towers.
+// Split the front wall around a real entrance opening.
+box(-8.1,5,-19,10.8,10,3,stone);
+box(8.1,5,-19,10.8,10,3,stone);
+box(0,9.5,-19,5.4,1,3,stone);
+for(const x of [-10,-5,0,5,10])box(x,5,-17.35,1,7,.25,darkStone);
+for(const x of [-12,12])tower(x,-19,14);tower(-5,-21,10);tower(5,-21,10);
+const centralRoof=new THREE.Mesh(new THREE.ConeGeometry(6,5,4),roofMat);centralRoof.position.set(0,12,-19);centralRoof.rotation.y=Math.PI/4;centralRoof.castShadow=true;scene.add(centralRoof);
+arch(0,-14);box(-20,3,-4,3,6,25,stone);box(20,3,-4,3,6,25,stone);
+for(const z of [-12,-5,2,9]){box(-20,6,z,3.4,.5,3.4,roofMat);box(20,6,z,3.4,.5,3.4,roofMat)}
+for(const x of [-15,-10,10,15])for(const z of [-8,7])tower(x,z,7+Math.random()*3);
+// Stone path edging and scattered mossy blocks.
+for(let x=-16;x<=16;x+=4){box(x,.12,15,.9,.22,.55,darkStone,false);box(x,.12,-13,.9,.22,.55,darkStone,false)}
+for(let i=0;i<34;i++){
+ const x=(Math.random()-.5)*46,z=(Math.random()-.5)*48;
+ if(Math.abs(x)<18&&Math.abs(z)<15)continue;
+ const b=box(x,.12,z,.35+Math.random()*.55,.18,.3+Math.random()*.5,darkStone,false);b.rotation.y=Math.random()*Math.PI;
+}
+// Pillars and magical lamps.
+const lampLights=[];
+for(const x of [-13,-7,7,13]){
+ cylinder(x,1.4,4,.35,.5,2.8,darkStone);cylinder(x,2.95,4,.65,.65,.18,gold);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,12),new THREE.MeshBasicMaterial({color:0xffd98a}));orb.position.set(x,3.25,4);scene.add(orb);
+ const light=new THREE.PointLight(0xffc978,1.25,8);light.position.copy(orb.position);scene.add(light);lampLights.push(light);
+}
+for(const z of [-9,9]){box(-5,.55,z,3,.6,.7,darkStone);box(5,.55,z,3,.6,.7,darkStone)}
+for(let x=-32;x<=32;x+=8){tree(x,-29,1.4);tree(x,28,1.3)}
+for(let z=-20;z<=20;z+=8){tree(-31,z,1.25);tree(31,z,1.25)}
+
+// Fountain with glossy water and animated magical light.
+cylinder(0,.28,2,2.6,2.6,.55,darkStone,32);cylinder(0,.7,2,1.7,1.7,.35,stone,32);cylinder(0,1.5,2,.25,.5,1.5,gold,12);
+const waterMat=new THREE.MeshPhysicalMaterial({color:0x4c9ba9,metalness:.32,roughness:.16,clearcoat:1,clearcoatRoughness:.12});
+const water=new THREE.Mesh(new THREE.CircleGeometry(1.5,40),waterMat);water.rotation.x=-Math.PI/2;water.position.set(0,.91,2);scene.add(water);
+const fountainOrb=new THREE.Mesh(new THREE.SphereGeometry(.35,20,20),new THREE.MeshBasicMaterial({color:0x8be4ff}));fountainOrb.position.set(0,2.5,2);scene.add(fountainOrb);
+const fLight=new THREE.PointLight(0x66cfff,2.2,14);fLight.position.set(0,2.5,2);scene.add(fLight);
+
+// Player character.
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,12);
+const robe=new THREE.MeshStandardMaterial({color:0x283b53,roughness:.88}),skin=new THREE.MeshStandardMaterial({color:0xd6aa82,roughness:.8}),hair=new THREE.MeshStandardMaterial({color:0x392b25,roughness:.95});
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.95,5,10),robe);body.position.y=1.15;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.36,16,12),skin);head.position.y=2.05;head.castShadow=true;player.add(head);
+const haircap=new THREE.Mesh(new THREE.SphereGeometry(.37,16,8,0,Math.PI*2,0,Math.PI/2),hair);haircap.position.y=2.17;player.add(haircap);
+const scarf=new THREE.Mesh(new THREE.BoxGeometry(.8,.16,.55),gold);scarf.position.set(0,1.75,.05);player.add(scarf);
+const wand=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.9,8),wood);wand.rotation.x=Math.PI/2;wand.position.set(.55,1.5,.48);player.add(wand);
+const wandGlow=new THREE.PointLight(0x8adfff,.55,3);wandGlow.position.set(.55,1.5,.9);player.add(wandGlow);
+contactShadow(0,12,.65,.45,.28);
+
+// Practice dummy with layered target.
+const dummy=new THREE.Group();dummy.position.set(0,0,-6);scene.add(dummy);
+const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,2.6,10),wood);post.position.y=1.3;post.castShadow=true;dummy.add(post);
+const target=new THREE.Mesh(new THREE.SphereGeometry(.65,20,16),new THREE.MeshStandardMaterial({color:0xb28b58,roughness:.82}));target.position.y=2.2;target.castShadow=true;dummy.add(target);
+const bullseye=new THREE.Mesh(new THREE.CircleGeometry(.32,24),new THREE.MeshStandardMaterial({color:0x7d3430,roughness:.65}));bullseye.position.set(0,2.2,.59);dummy.add(bullseye);
+let dummyHits=0;
+const dummyShadow=contactShadow(0,-6,.65,.45,.25);
+
+// Ambient drifting motes and small ground particles.
+const motes=[];
+for(let i=0;i<65;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.025+Math.random()*.035,6,6),new THREE.MeshBasicMaterial({color:i%3?0xb8dcff:0xffdf9a,transparent:true,opacity:.65}));m.position.set((Math.random()-.5)*42,.5+Math.random()*9,(Math.random()-.5)*42);scene.add(m);motes.push({mesh:m,phase:Math.random()*6.28,speed:.25+Math.random()*.5});}
+const particleGeo=new THREE.SphereGeometry(.055,6,6);
+const particles=[];
+function burst(pos,color=0x8de8ff,count=12){
+ for(let i=0;i<count;i++){const mesh=new THREE.Mesh(particleGeo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));mesh.position.copy(pos);scene.add(mesh);
+ const v=new THREE.Vector3((Math.random()-.5)*4,Math.random()*3,(Math.random()-.5)*4);particles.push({mesh,velocity:v,life:.55+Math.random()*.35});}
+}
+const projectileGeo=new THREE.SphereGeometry(.16,14,12);
+const projectiles=[];
+let yaw=0,pitch=.22,movingTouch=false,touchX=0,touchY=0,joy={x:0,y:0},casting=false,castleInterior=false;
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const start=document.getElementById('start');
+document.getElementById('begin').onclick=()=>{start.style.display='none';showMessage('Welcome, apprentice. The academy has been waiting for you.');};
+function showMessage(t){const el=document.getElementById('message');el.textContent=t;el.classList.add('show');clearTimeout(showMessage.timer);showMessage.timer=setTimeout(()=>el.classList.remove('show'),2800);}
+function cast(){
+ if(casting)return;casting=true;setTimeout(()=>casting=false,330);
+ const origin=player.position.clone().add(new THREE.Vector3(0,1.55,0));
+ const dir=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)).normalize();
+ const orb=new THREE.Mesh(projectileGeo,new THREE.MeshBasicMaterial({color:0x72d9ff}));
+ orb.position.copy(origin).add(dir.clone().multiplyScalar(.9));scene.add(orb);
+ const glow=new THREE.PointLight(0x48cfff,2.1,3.8);orb.add(glow);
+ const trail=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),new THREE.MeshBasicMaterial({color:0x64cfff,transparent:true,opacity:.22}));trail.scale.set(1,1,2);orb.add(trail);
+ projectiles.push({mesh:orb,velocity:dir.multiplyScalar(19),life:0});
+}
+addEventListener('mousedown',e=>{if(e.button===0&&start.style.display==='none')cast()});
+document.getElementById('cast').addEventListener('pointerdown',e=>{e.preventDefault();cast()});
+document.getElementById('interact').addEventListener('pointerdown',e=>{e.preventDefault();showMessage('The academy doors are sealed for now. Your first lesson awaits in the courtyard.')});
+addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){movingTouch=true;touchX=e.clientX;touchY=e.clientY;}});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&movingTouch){const dx=e.clientX-touchX;yaw-=dx*.004;touchX=e.clientX;touchY=e.clientY;}});
+renderer.domElement.addEventListener('pointerup',()=>movingTouch=false);
+renderer.domElement.addEventListener('pointercancel',()=>movingTouch=false);
+// Mobile joystick.
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId)});
+stick.addEventListener('pointermove',e=>{if(!stick.hasPointerCapture(e.pointerId))return;const r=stick.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy),max=39;if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=-dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`});
+function resetJoy(){joy={x:0,y:0};knob.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetJoy);stick.addEventListener('pointercancel',resetJoy);
+
+
+// ================================================================
+// EXPANDED WORLD: castle interior, long countryside road, Moonfall
+// Village, gardens, shops and landmarks. Coordinates are deliberately
+// spread across a much larger playable landscape.
+// ================================================================
+
+// Castle interior: a welcoming great hall with side rooms and an upper gallery.
+const interiorFloor=new THREE.Mesh(new THREE.PlaneGeometry(30,34),new THREE.MeshStandardMaterial({color:0x77766f,map:pavingTex,roughness:.72}));
+interiorFloor.rotation.x=-Math.PI/2;interiorFloor.position.set(0,.035,-35);interiorFloor.receiveShadow=true;scene.add(interiorFloor);
+box(-15,5,-35,1,10,34,stone);box(15,5,-35,1,10,34,stone);
+box(0,5,-52,30,10,1,stone);
+box(-8,3,-18,1,6,1,stone);box(8,3,-18,1,6,1,stone);
+for(let x=-12;x<=12;x+=6){
+  const pillar=cylinder(x,4.4,-27, .65,.8,8, darkStone,12);
+  cylinder(x,8.55,-27,.95,.95,.25,gold,12);
+}
+for(let z=-30;z>=-48;z-=6){
+  for(const x of [-12,12]){
+    const sconce=cylinder(x,3.8,z,.22,.35,.7,gold,10);
+    const flame=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),new THREE.MeshBasicMaterial({color:0xffcb72}));
+    flame.position.set(x,4.35,z);scene.add(flame);
+    const glow=new THREE.PointLight(0xffb85c,1.1,8);glow.position.copy(flame.position);scene.add(glow);
+  }
+}
+// Long tables, benches and a raised dais make the hall feel furnished.
+for(const x of [-6,6]){
+  box(x,1.1,-38,3.8,.35,1.4,wood);
+  box(x, .55,-38,3.4,.35,.9,darkStone);
+  for(const dx of [-1.4,1.4])for(const dz of [-.45,.45])box(x+dx,.48,-38+dz,.18,.9,.18,wood);
+}
+box(0,.55,-48,8,.6,3,darkStone);
+box(0,1.2,-48,6,.8,2,gold);
+const bannerMat=new THREE.MeshStandardMaterial({color:0x344c70,roughness:.9});
+for(const x of [-10,10]){
+  box(x,6.6,-21,.08,4,.08,gold);
+  box(x,5.2,-21,1.8,2.7,.12,bannerMat);
+  const crest=new THREE.Mesh(new THREE.OctahedronGeometry(.42),gold);crest.position.set(x,5.3,-20.88);scene.add(crest);
+}
+// Side-room door frames and readable room labels.
+function roomSign(x,z,label){
+  const plate=box(x,2.7,z,3.4,.7,.12,wood,false);
+  const glow=new THREE.PointLight(0xffcf84,.25,3);glow.position.set(x,3,z+.5);scene.add(glow);
+}
+roomSign(-11,-31,"LIBRARY");roomSign(11,-31,"STUDY");
+for(const x of [-11,11]){
+  box(x,1.4,-35,4,.2,3,wood);
+  for(let y=1.5;y<4.2;y+=.65)box(x,y,-35,3.6,.12,2.6,gold);
+}
+
+// Grand approach road: stone sections with grassy verges and lantern posts.
+const roadMat=new THREE.MeshStandardMaterial({color:0x777b79,map:pavingTex,roughness:.9});
+function roadSegment(z,length,width=9){
+  const r=new THREE.Mesh(new THREE.PlaneGeometry(width,length),roadMat);
+  r.rotation.x=-Math.PI/2;r.position.set(0,.018,z);r.receiveShadow=true;scene.add(r);
+}
+roadSegment(-82,120,9);
+roadSegment(-153,35,12);
+for(let z=-28;z>=-218;z-=18){
+  for(const x of [-7,7]){
+    const post=cylinder(x,1.15,z,.22,.3,2.3,darkStone,10);
+    cylinder(x,2.35,z,.48,.42,.3,gold,10);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),new THREE.MeshBasicMaterial({color:0xffd98a}));
+    lamp.position.set(x,2.7,z);scene.add(lamp);
+    const light=new THREE.PointLight(0xffc978,.65,7);light.position.copy(lamp.position);scene.add(light);
+  }
+}
+for(let z=-45;z>=-215;z-=12){tree(-15-(Math.sin(z)*2),z,.9+(Math.abs(z)%3)*.08);tree(15+(Math.cos(z)*2),z,1.05)}
+
+// Moonfall Village, far beyond the academy.
+const villageCenterZ=-205;
+const villageGround=new THREE.Mesh(new THREE.CircleGeometry(57,64),new THREE.MeshStandardMaterial({color:0x526d54,roughness:1}));
+villageGround.rotation.x=-Math.PI/2;villageGround.position.set(0,.025,villageCenterZ);villageGround.receiveShadow=true;scene.add(villageGround);
+const villageSquare=new THREE.Mesh(new THREE.CircleGeometry(13,40),new THREE.MeshStandardMaterial({color:0x777a78,map:pavingTex,roughness:.85}));
+villageSquare.rotation.x=-Math.PI/2;villageSquare.position.set(0,.045,villageCenterZ);scene.add(villageSquare);
+
+function villageHouse(x,z,scale=1,wallColor=0x9a8064,roofColor=0x465269){
+  const wallMat=new THREE.MeshStandardMaterial({color:wallColor,map:stoneTex,roughness:.92});
+  const roofMaterial=new THREE.MeshStandardMaterial({color:roofColor,roughness:.84});
+  const w=5.5*scale,h=4.2*scale,d=5*scale;
+  box(x,h/2,z,w,h,d,wallMat);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(w*.82,2.8*scale,4),roofMaterial);
+  roof.position.set(x,h+1.25*scale,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;scene.add(roof);
+  // Warm glowing windows and timber framing.
+  for(const side of [-1,1]){
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(.85*scale,1.1*scale),new THREE.MeshBasicMaterial({color:0xffca76}));
+    win.position.set(x+side*1.35*scale,2.35*scale,z+d/2+.012);scene.add(win);
+    box(x+side*1.35*scale,2.35*scale,z+d/2+.05,.12*scale,1.35*scale,.1*scale,wood,false);
+    box(x+side*1.35*scale,2.35*scale,z+d/2+.05,1.05*scale,.12*scale,.1*scale,wood,false);
+  }
+  box(x, .18*scale,z+d/2+.14,.9*scale,.36*scale,.22*scale,wood);
+  // A tiny chimney with a softly drifting smoke puff.
+  box(x+w*.28,h+1.1*scale,z-.7*scale,.55*scale,1.8*scale,.55*scale,darkStone);
+  contactShadow(x,z,w*.75,d*.75,.2);
+}
+villageHouse(-22,-190,1.2,0x927c69,0x394b60);
+villageHouse(22,-190,1.15,0x9d8b70,0x4b4057);
+villageHouse(-34,-211,1.0,0x8c7869,0x3e5360);
+villageHouse(34,-211,1.0,0xa18b6e,0x4c405b);
+villageHouse(-21,-229,.9,0x877967,0x40516a);
+villageHouse(21,-229,.95,0x9b8065,0x4d4358);
+villageHouse(-4,-238,.9,0x95816a,0x435768);
+villageHouse(5,-174,.9,0x927a66,0x4b4057);
+
+// Village shops have distinct signboards and glowing entrances.
+function shop(x,z,name,color=0xc39a5a){
+  villageHouse(x,z,1.25,0x9b826b,0x3c4c62);
+  const sign=box(x,3.5,z+3.35,3.2,.72,.16,wood,false);
+  const emblem=new THREE.Mesh(new THREE.OctahedronGeometry(.28),new THREE.MeshBasicMaterial({color}));
+  emblem.position.set(x,3.55,z+3.48);scene.add(emblem);
+  const lantern=new THREE.PointLight(color===0xc39a5a?0xffc978:0x8adfff,1.1,9);
+  lantern.position.set(x,4.2,z+3.6);scene.add(lantern);
+}
+shop(-22,-190,"ARCANE SUPPLIES",0x8bdfff);
+shop(22,-190,"POTION SHOP",0x9de58b);
+// Village fountain and central notice board.
+cylinder(0,.35,villageCenterZ,3.4,3.4,.65,darkStone,32);
+cylinder(0,.85,villageCenterZ,2.2,2.2,.35,stone,32);
+const villageWater=new THREE.Mesh(new THREE.CircleGeometry(2,32),new THREE.MeshPhysicalMaterial({color:0x4b9eb5,roughness:.16,metalness:.25,clearcoat:1}));
+villageWater.rotation.x=-Math.PI/2;villageWater.position.set(0,1.04,villageCenterZ);scene.add(villageWater);
+box(7,1.5,villageCenterZ-5,1.6,2.8,.3,wood);
+box(7,2.9,villageCenterZ-5,2.1,.35,.5,gold);
+// Decorative trees around the village edge.
+for(let a=0;a<Math.PI*2;a+=Math.PI/8){tree(Math.cos(a)*48,villageCenterZ+Math.sin(a)*48,1.25+(Math.sin(a*2)*.12))}
+
+// Destination markers and simple exploration prompt.
+const villageMarker=new THREE.Group();villageMarker.position.set(0,7,villageCenterZ);scene.add(villageMarker);
+const markerRing=new THREE.Mesh(new THREE.TorusGeometry(2,.09,8,36),new THREE.MeshBasicMaterial({color:0x8bdfff}));
+markerRing.rotation.x=Math.PI/2;villageMarker.add(markerRing);
+const markerLight=new THREE.PointLight(0x6acfff,1.8,22);villageMarker.add(markerLight);
+
+// E key opens the academy gate from the courtyard; E again exits from the hall.
+function useInteraction(){
+  if(!castleInterior && player.position.distanceTo(new THREE.Vector3(0,0,-14))<9){
+    castleInterior=true;player.position.set(0,0,-22.5);
+    showMessage("You enter the Ancient Academy. The Great Hall awaits.");
+    document.getElementById('objective').innerHTML="<b>THE ANCIENT ACADEMY</b><div>Explore the Great Hall. Press E near the entrance to leave.</div>";
+  } else if(castleInterior && player.position.z>-27){
+    castleInterior=false;player.position.set(0,0,-9);
+    showMessage("You step back into the courtyard.");
+    document.getElementById('objective').innerHTML="<b>MOONFALL VILLAGE</b><div>Follow the lantern road far beyond the academy to discover the magical village.</div>";
+  } else if(Math.abs(player.position.x)<48 && player.position.z<-165 && player.position.z>-250){
+    showMessage("Welcome to Moonfall Village. Explore the shops and glowing square!");
+  } else {
+    showMessage("Follow the lantern-lit road to find Moonfall Village, far beyond the academy.");
+  }
+}
+document.getElementById('interact').addEventListener('pointerdown',e=>{e.preventDefault();useInteraction()});
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e' && start.style.display==='none')useInteraction()});
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04),time=clock.elapsedTime;
+ let ix=(keys['d']?1:0)-(keys['a']?1:0)+joy.x,iz=(keys['w']?1:0)-(keys['s']?1:0)+joy.y;
+ const len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len}
+ const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),right=new THREE.Vector3(forward.z,0,-forward.x);
+ const move=right.multiplyScalar(ix).add(forward.clone().multiplyScalar(iz));
+ if(move.lengthSq()>.001){player.position.addScaledVector(move,5*dt);player.rotation.y=Math.atan2(move.x,move.z);body.position.y=1.15+Math.sin(time*10)*.035}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-58,58);player.position.z=THREE.MathUtils.clamp(player.position.z,castleInterior?-43:-245,20);
+ const camOffset=new THREE.Vector3(-Math.sin(yaw)*8,4.2,-Math.cos(yaw)*8);camera.position.lerp(player.position.clone().add(camOffset),1-Math.exp(-5*dt));camera.lookAt(player.position.x,player.position.y+1.5,player.position.z);
+ // Velocity-based spell projectiles, collisions, and impact bursts.
+ for(let i=projectiles.length-1;i>=0;i--){
+  const p=projectiles[i],old=p.mesh.position.clone();p.mesh.position.addScaledVector(p.velocity,dt);p.life+=dt;
+  const hitPoint=dummy.position.clone().add(new THREE.Vector3(0,2.15,0));
+  if(p.mesh.position.distanceTo(hitPoint)<.85){
+   dummyHits++;dummy.scale.setScalar(Math.max(.52,1-dummyHits*.10));burst(p.mesh.position,0x8de8ff,18);
+   showMessage(dummyHits>=5?'Excellent! You mastered the practice spell.':'A direct hit! Keep practising.');
+   if(dummyHits>=5){dummyHits=0;dummy.scale.setScalar(1)}
+   scene.remove(p.mesh);projectiles.splice(i,1);continue;
+  }
+  if(p.life>2.2){burst(p.mesh.position,0x72d9ff,5);scene.remove(p.mesh);projectiles.splice(i,1)}
+ }
+ for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.mesh.position.addScaledVector(p.velocity,dt);p.velocity.y-=5*dt;p.life-=dt;p.mesh.material.opacity=Math.max(0,p.life);p.mesh.scale.multiplyScalar(.985);if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();particles.splice(i,1)}}
+ motes.forEach(o=>{o.mesh.position.y+=Math.sin(time*o.speed+o.phase)*.0018;o.mesh.position.x+=Math.sin(time*.18+o.phase)*.0008});
+ fountainOrb.scale.setScalar(1+Math.sin(time*2)*.08);water.material.roughness=.14+Math.sin(time*1.4)*.025;
+ lampLights.forEach((l,i)=>{l.intensity=1.1+Math.sin(time*2+i)*.12});
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.45))});
+</script>
+</body></html>
