@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Veil of Eldoria — First Playable</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; overflow:hidden; background:#101a25; color:#f4ead6; font-family:Georgia,serif; }
+  canvas { display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  .panel { background:linear-gradient(135deg,rgba(18,30,43,.88),rgba(35,42,49,.78)); border:1px solid rgba(220,190,126,.55); box-shadow:0 8px 30px #0007; border-radius:12px; }
+  #brand { position:absolute; top:14px; left:14px; padding:10px 14px; }
+  #brand strong { display:block; letter-spacing:2px; font-size:14px; color:#e7c98a; }
+  #brand small { color:#c5c2b9; font:11px Arial,sans-serif; }
+  #objective { position:absolute; top:14px; right:14px; padding:12px 15px; width:min(270px,48vw); }
+  #objective b { color:#e7c98a; font-size:13px; }
+  #objective div { font:12px/1.45 Arial,sans-serif; margin-top:5px; color:#eee; }
+  #spellbar { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); display:flex; gap:8px; padding:8px; }
+  .spell { min-width:68px; text-align:center; padding:8px 10px; border-radius:8px; border:1px solid #a88b5a; background:#172638df; font:11px Arial,sans-serif; }
+  .spell span { display:block; font-size:18px; margin-bottom:3px; }
+  #hint { position:absolute; bottom:90px; left:50%; transform:translateX(-50%); color:#f6e8c8; text-shadow:0 2px 4px #000; font:12px Arial,sans-serif; text-align:center; width:90%; }
+  #message { position:absolute; top:27%; left:50%; transform:translate(-50%,-50%); padding:12px 20px; opacity:0; transition:opacity .25s; text-align:center; max-width:80%; }
+  #message.show { opacity:1; }
+  #mobile { display:none; position:fixed; inset:0; pointer-events:none; }
+  #stick { position:absolute; bottom:26px; left:22px; width:116px; height:116px; border-radius:50%; background:#d8d0bb22; border:1px solid #e8d4a466; pointer-events:auto; touch-action:none; }
+  #knob { position:absolute; width:48px; height:48px; border-radius:50%; background:#e4c78b99; border:1px solid #f5dfac; left:33px; top:33px; }
+  .touchbtn { position:absolute; right:22px; bottom:32px; width:66px; height:66px; border-radius:50%; background:#243b55dd; border:1px solid #e4c78b; color:#fff1d2; font-size:22px; pointer-events:auto; touch-action:none; }
+  #interact { right:98px; bottom:104px; width:54px; height:54px; font-size:16px; }
+  #cast { right:24px; bottom:116px; }
+  #start { position:fixed; inset:0; display:grid; place-items:center; background:radial-gradient(ellipse at center,#273d4cdd,#0a121dee); z-index:5; }
+  #start .card { width:min(520px,90vw); padding:28px; text-align:center; }
+  #start h1 { margin:0 0 8px; color:#e9cf98; letter-spacing:3px; font-size:clamp(23px,5vw,36px); }
+  #start p { color:#e0ded6; line-height:1.55; font:14px/1.6 Arial,sans-serif; }
+  #start button { margin-top:10px; padding:13px 25px; background:#b28b4d; border:0; border-radius:8px; color:#171b20; font-weight:bold; font-size:15px; }
+  @media (pointer:coarse) { #mobile {display:block;} #hint {bottom:158px;} #spellbar {bottom:10px; left:55%;} .spell {min-width:52px;padding:6px;font-size:10px;} }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="brand" class="panel"><strong>THE VEIL OF ELDORIA</strong><small>AN ANCIENT MAGIC AWAKENS</small></div>
+  <div id="objective" class="panel"><b>FIRST LESSON</b><div>Explore the academy courtyard and practise your first spell on the training dummy.</div></div>
+  <div id="hint">WASD to move · Drag / right mouse to look · Click to cast</div>
+  <div id="spellbar" class="panel">
+    <div class="spell"><span>✦</span>Emberbolt</div>
+    <div class="spell"><span>❄</span>Frostbind</div>
+    <div class="spell"><span>◈</span>Arcane Shield</div>
+  </div>
+  <div id="message" class="panel"></div>
+</div>
+<div id="mobile">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="interact" class="touchbtn">E</button>
+  <button id="cast" class="touchbtn">✦</button>
+</div>
+<div id="start">
+  <div class="card panel">
+    <h1>THE VEIL OF ELDORIA</h1>
+    <p>Your first steps into an ancient academy.<br>Explore the courtyard, discover its secrets and test a little forbidden magic.</p>
+    <p><b>Prototype 01 · The Academy Courtyard</b><br>Best experienced in landscape mode.</p>
+    <button id="begin">ENTER THE ACADEMY</button>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9eafba);
+scene.fog = new THREE.Fog(0x9eafba, 28, 95);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, .1, 180);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdceaff,0x4d493d,2.0));
+const sun = new THREE.DirectionalLight(0xffe2b5,3.0);
+sun.position.set(-18,30,12); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-35; sun.shadow.camera.right=35; sun.shadow.camera.top=35; sun.shadow.camera.bottom=-35;
+scene.add(sun);
+
+const mat=(color,roughness=.85,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const stone=mat(0x9a988d), darkStone=mat(0x555d61), roofMat=mat(0x394b59), grass=mat(0x526d55), gold=mat(0xc29b58,.35,.55);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),grass); ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
+const courtyard=new THREE.Mesh(new THREE.PlaneGeometry(34,30),mat(0x777a78)); courtyard.rotation.x=-Math.PI/2; courtyard.position.set(0,.005,0); courtyard.receiveShadow=true; scene.add(courtyard);
+
+function box(x,y,z,sx,sy,sz,material=stone,cast=true){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; scene.add(m); return m;
+}
+function cylinder(x,y,z,r1,r2,h,material=stone,segments=12){
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material); m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; scene.add(m); return m;
+}
+function tree(x,z,s=1){
+ const trunk=cylinder(x,.9*s,z,.22*s,.32*s,1.8*s,mat(0x594638),8);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.25*s,1),mat(0x365b49)); crown.position.set(x,2.15*s,z); crown.castShadow=true; scene.add(crown);
+ const crown2=new THREE.Mesh(new THREE.IcosahedronGeometry(.8*s,1),mat(0x456b51)); crown2.position.set(x+.55*s,2.3*s,z+.1*s); crown2.castShadow=true; scene.add(crown2);
+}
+function tower(x,z,h=13){
+ cylinder(x,h/2,z,2.1,2.4,h,stone,8);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(2.8,3.8,8),roofMat); roof.position.set(x,h+1.8,z); roof.castShadow=true; scene.add(roof);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2; box(x+Math.cos(a)*2.12,h*.58,z+Math.sin(a)*2.12,.22,2.4,.22,darkStone);}
+}
+function arch(x,z){
+ box(x,4,z,8,1,1.2,darkStone);
+ box(x-3.5,2,z,.9,4,1.2,stone); box(x+3.5,2,z,.9,4,1.2,stone);
+ const curve=new THREE.Mesh(new THREE.TorusGeometry(3.05,.42,8,24,Math.PI),stone);
+ curve.rotation.z=Math.PI; curve.position.set(x,2,z); curve.castShadow=true; scene.add(curve);
+}
+// Main academy facade and towers
+box(0,5,-19,27,10,3,stone);
+for(let x of [-10,-5,0,5,10]) box(x,5,-17.35,1.0,7,.25,darkStone);
+for(let x of [-12,12]) tower(x,-19,14);
+tower(-5,-21,10); tower(5,-21,10);
+const centralRoof=new THREE.Mesh(new THREE.ConeGeometry(6,5,4),roofMat); centralRoof.position.set(0,12,-19); centralRoof.rotation.y=Math.PI/4; centralRoof.castShadow=true; scene.add(centralRoof);
+arch(0,-14);
+// Wings and side buildings
+box(-20,3,-4,3,6,25,stone); box(20,3,-4,3,6,25,stone);
+for(let z of [-12,-5,2,9]){box(-20,6,z,3.4,.5,3.4,roofMat);box(20,6,z,3.4,.5,3.4,roofMat);}
+for(let x of [-15,-10,10,15]) for(let z of [-8,7]) tower(x,z,7+Math.random()*3);
+// Pillars, lamps, benches
+for(let x of [-13,-7,7,13]){
+ cylinder(x,1.4,4,.35,.5,2.8,darkStone);
+ cylinder(x,2.95,4,.65,.65,.18,gold);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.22,12,12),new THREE.MeshBasicMaterial({color:0xffd98a})); orb.position.set(x,3.25,4); scene.add(orb);
+ const light=new THREE.PointLight(0xffc978,1.2,7); light.position.copy(orb.position); scene.add(light);
+}
+for(let z of [-9,9]){box(-5,.55,z,3,.6,.7,darkStone);box(5,.55,z,3,.6,.7,darkStone);}
+for(let x=-32;x<=32;x+=8){tree(x,-29,1.4);tree(x,28,1.3);}
+for(let z=-20;z<=20;z+=8){tree(-31,z,1.25);tree(31,z,1.25);}
+// Fountain
+cylinder(0,.28,2,2.6,2.6,.55,darkStone,32);
+cylinder(0,.7,2,1.7,1.7,.35,stone,32);
+cylinder(0,1.5,2,.25,.5,1.5,gold,12);
+const water=new THREE.Mesh(new THREE.CircleGeometry(1.5,32),new THREE.MeshStandardMaterial({color:0x5c9ca8,metalness:.4,roughness:.2}));water.rotation.x=-Math.PI/2;water.position.set(0,.91,2);scene.add(water);
+const fountainOrb=new THREE.Mesh(new THREE.SphereGeometry(.35,20,20),new THREE.MeshBasicMaterial({color:0x8be4ff}));fountainOrb.position.set(0,2.5,2);scene.add(fountainOrb);
+const fLight=new THREE.PointLight(0x66cfff,2,12);fLight.position.set(0,2.5,2);scene.add(fLight);
+// Player stylised placeholder
+const player=new THREE.Group(); scene.add(player); player.position.set(0,0,12);
+const robe=mat(0x283b53), skin=mat(0xd6aa82), hair=mat(0x392b25), trim=gold;
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.95,5,10),robe);body.position.y=1.15;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.36,16,12),skin);head.position.y=2.05;head.castShadow=true;player.add(head);
+const haircap=new THREE.Mesh(new THREE.SphereGeometry(.37,16,8,0,Math.PI*2,0,Math.PI/2),hair);haircap.position.y=2.17;player.add(haircap);
+const scarf=new THREE.Mesh(new THREE.BoxGeometry(.8,.16,.55),trim);scarf.position.set(0,1.75,.05);player.add(scarf);
+const wand=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.9,8),mat(0x68452d));wand.rotation.x=Math.PI/2;wand.position.set(.55,1.5,.48);player.add(wand);
+const wandGlow=new THREE.PointLight(0x8adfff,.5,3);wandGlow.position.set(.55,1.5,.9);player.add(wandGlow);
+
+// Practice dummy
+const dummy=new THREE.Group();dummy.position.set(0,0,-6);scene.add(dummy);
+const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,2.6,10),mat(0x694a32));post.position.y=1.3;post.castShadow=true;dummy.add(post);
+const target=new THREE.Mesh(new THREE.SphereGeometry(.65,16,12),mat(0xb28b58));target.position.y=2.2;target.castShadow=true;dummy.add(target);
+const bullseye=new THREE.Mesh(new THREE.CircleGeometry(.32,20),mat(0x7d3430));bullseye.position.set(0,2.2,.59);dummy.add(bullseye);
+let dummyHits=0;
+const dummyLabel=document.createElement('div');dummyLabel.style.cssText='position:fixed;display:none;color:#fff1d2;font:12px Arial;text-shadow:0 2px 4px #000;pointer-events:none';dummyLabel.textContent='PRACTICE TARGET';document.body.appendChild(dummyLabel);
+
+// Extra floating motes
+const moteMat=new THREE.MeshBasicMaterial({color:0xb8dcff});
+const motes=[];
+for(let i=0;i<45;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.035+Math.random()*.04,6,6),moteMat);m.position.set((Math.random()-.5)*35,.5+Math.random()*7,(Math.random()-.5)*35);scene.add(m);motes.push(m);}
+// Controls
+const keys={}; addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true); addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let yaw=0, pitch=.22, movingTouch=false, touchX=0,touchY=0, joy={x:0,y:0};
+let casting=false, projectiles=[];
+const start=document.getElementById('start');
+document.getElementById('begin').onclick=()=>{start.style.display='none'; showMessage('Welcome, apprentice. The academy has been waiting for you.');};
+function showMessage(t){const el=document.getElementById('message');el.textContent=t;el.classList.add('show');clearTimeout(showMessage.timer);showMessage.timer=setTimeout(()=>el.classList.remove('show'),2800);}
+function cast(){
+ if(casting)return; casting=true; setTimeout(()=>casting=false,350);
+ const origin=player.position.clone().add(new THREE.Vector3(0,1.55,0));
+ const dir=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)).normalize();
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.16,12,12),new THREE.MeshBasicMaterial({color:0x72d9ff}));
+ orb.position.copy(origin).add(dir.clone().multiplyScalar(.9));scene.add(orb);
+ const glow=new THREE.PointLight(0x48cfff,2,3);orb.add(glow);
+ projectiles.push({mesh:orb,dir:dir,life:0});
+}
+addEventListener('mousedown',e=>{if(e.button===0 && start.style.display==='none')cast();});
+document.getElementById('cast').addEventListener('touchstart',e=>{e.preventDefault();cast();});
+document.getElementById('interact').addEventListener('touchstart',e=>{e.preventDefault();showMessage('The academy doors are sealed for now. Your first lesson awaits in the courtyard.');});
+addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){movingTouch=true;touchX=e.clientX;touchY=e.clientY;}});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&movingTouch){const dx=e.clientX-touchX; yaw-=dx*.004; touchX=e.clientX;touchY=e.clientY;}});
+renderer.domElement.addEventListener('pointerup',()=>movingTouch=false);
+// Mobile joystick
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);});
+stick.addEventListener('pointermove',e=>{if(!stick.hasPointerCapture(e.pointerId))return;const r=stick.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy),max=39;if(len>max){dx=dx/len*max;dy=dy/len*max;}joy.x=dx/max;joy.y=-dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`;});
+function resetJoy(){joy={x:0,y:0};knob.style.transform='translate(0,0)';}
+stick.addEventListener('pointerup',resetJoy);stick.addEventListener('pointercancel',resetJoy);
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ let ix=(keys['d']?1:0)-(keys['a']?1:0)+joy.x;
+ let iz=(keys['w']?1:0)-(keys['s']?1:0)+joy.y;
+ const len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len;}
+ const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+ const right=new THREE.Vector3(forward.z,0,-forward.x);
+ const move=right.multiplyScalar(ix).add(forward.clone().multiplyScalar(iz));
+ if(move.lengthSq()>.001){player.position.addScaledVector(move,5*dt);player.rotation.y=Math.atan2(move.x,move.z);}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-25,25);player.position.z=THREE.MathUtils.clamp(player.position.z,-27,20);
+ // Smooth over-shoulder camera
+ const camOffset=new THREE.Vector3(-Math.sin(yaw)*8,4.2,-Math.cos(yaw)*8);
+ const desired=player.position.clone().add(camOffset);camera.position.lerp(desired,1-Math.exp(-5*dt));
+ camera.lookAt(player.position.x,player.position.y+1.5,player.position.z);
+ // Projectiles
+ for(let i=projectiles.length-1;i>=0;i--){
+  const p=projectiles[i];p.mesh.position.addScaledVector(p.dir,18*dt);p.life+=dt;
+  if(p.mesh.position.distanceTo(dummy.position.clone().add(new THREE.Vector3(0,2,0)))<.9){
+    dummyHits++;dummy.scale.setScalar(Math.max(.45,1-dummyHits*.12));
+    showMessage(dummyHits>=5?'Excellent! You mastered the practice spell.':'A direct hit! Keep practising.');
+    if(dummyHits>=5){dummyHits=0;dummy.scale.setScalar(1);}
+    scene.remove(p.mesh);projectiles.splice(i,1);continue;
+  }
+  if(p.life>2.5){scene.remove(p.mesh);projectiles.splice(i,1);}
+ }
+ motes.forEach((m,i)=>{m.position.y+=Math.sin(clock.elapsedTime+i)*.0015;});
+ fountainOrb.scale.setScalar(1+Math.sin(clock.elapsedTime*2)*.08);
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
