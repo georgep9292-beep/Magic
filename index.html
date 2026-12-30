@@ -60,9 +60,9 @@ canvas{display:block;touch-action:none}
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x9aaeb9);
-scene.fog=new THREE.Fog(0x9aaeb9,85,310);
-const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,480);
+scene.background=new THREE.Color(0xa6b2ad);
+scene.fog=new THREE.Fog(0xa6b2ad,105,340);
+const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.05,520);camera.up.set(0,1,0);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
@@ -70,11 +70,11 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.08;
+renderer.toneMappingExposure=1.0;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xdceaff,0x3c3936,1.7));
-const sun=new THREE.DirectionalLight(0xffdfb1,3.1);
+const sun=new THREE.DirectionalLight(0xf0dfc2,2.45);
 sun.position.set(-45,70,30);sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;
@@ -82,7 +82,7 @@ sun.shadow.bias=-.0002;scene.add(sun);
 const moonFill=new THREE.DirectionalLight(0x9ebaff,.55);moonFill.position.set(35,25,-45);scene.add(moonFill);
 
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const grass=mat(0x526b54),rock=mat(0x555b60),rockLight=mat(0x73736e),stone=mat(0xaaa79a),dark=mat(0x444e56),roof=mat(0x293d4d),gold=mat(0xc69b53,.32,.65),wood=mat(0x60432f),windowMat=new THREE.MeshStandardMaterial({color:0xffc66d,emissive:0xff9f37,emissiveIntensity:1.4});
+const grass=mat(0x526b54),rock=mat(0x555b60),rockLight=mat(0x73736e),stone=mat(0xaaa79a),dark=mat(0x444e56),roof=mat(0x293d4d),gold=mat(0xc69b53,.32,.65),wood=mat(0x60432f),windowMat=new THREE.MeshStandardMaterial({color:0xffc66d,emissive:0xff9f37,emissiveIntensity:0.85});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(420,420),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.3;ground.receiveShadow=true;scene.add(ground);
 
 function addMesh(mesh,x,y,z,parent=scene){mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh}
@@ -194,8 +194,8 @@ for(let i=0;i<7;i++){
 }
 // Low-poly villagers with heads, hair, coats and moving arms.
 const villagers=[];
-function makeVillager(x,z,coat,hairColor){
- const g=new THREE.Group();scene.add(g);g.position.set(x,0,z);
+function makeVillager(x,z,coat,hairColor,baseY=0){
+ const g=new THREE.Group();scene.add(g);g.position.set(x,baseY,z);
  const coatMat=mat(coat),skinMat=mat(0xc99573),hairMat=mat(hairColor);
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.34,.72,4,8),coatMat);addMesh(body,0,1.05,0,g);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,14,12),skinMat);addMesh(head,0,1.83,0,g);
@@ -204,7 +204,7 @@ function makeVillager(x,z,coat,hairColor){
   const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.48,4,6),coatMat);arm.rotation.z=side*.2;addMesh(arm,side*.4,1.1,0,g);
   const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.45,4,6),dark);addMesh(leg,side*.15,.35,0,g);
  }
- villagers.push({group:g,phase:Math.random()*6});
+ villagers.push({group:g,phase:Math.random()*6,baseY});
 }
 const villagerColors=[0x47617b,0x6f493d,0x596d4c,0x674d72,0x9b7745,0x3c5960];
 for(let i=0;i<12;i++){
@@ -212,7 +212,50 @@ for(let i=0;i<12;i++){
  if(Math.abs(x)<8 && z<105)continue;
  makeVillager(x,z,villagerColors[i%villagerColors.length],[0x30251f,0x5c3928,0x9a7951][i%3]);
 }
+
+// Castle life: students and staff gathered around the courtyard and gate.
+const castlePeople=[
+ [-10,8,0x596b79,0x3a2b24],[-7,11,0x76513f,0x8b6846],
+ [8,10,0x52634d,0x2d2925],[11,4,0x554d70,0x6a4833],
+ [-12,-3,0x8a6c45,0x30251f],[12,-5,0x475c69,0x8b765d],
+ [-4,13,0x6b4e56,0x30251f],[5,13,0x68734f,0x5b3b2b],
+ [0,-11,0x5d6570,0x4a3025],[16,2,0x70553e,0x30251f]
+];
+for(const [x,z,coat,hairColor] of castlePeople)makeVillager(x,z,coat,hairColor,6.2);
+
 // End of expanded village content.
+
+
+// Handcrafted landscape landmarks beyond the village.
+const pondMat=mat(0x567d7b,.28,.12);
+const pond=new THREE.Mesh(new THREE.CircleGeometry(10,32),pondMat);
+pond.rotation.x=-Math.PI/2;addMesh(pond,-78,.02,118);
+for(let i=0;i<34;i++){
+ const a=i/34*Math.PI*2,r=10+Math.random()*1.5;
+ const stoneB=sphere(-78+Math.cos(a)*r,.35,118+Math.sin(a)*r,.45+Math.random()*.4,i%2?rockLight:rock);
+ stoneB.scale.y=.55;
+}
+for(let i=0;i<75;i++){
+ const x=-105+Math.random()*210,z=45+Math.random()*125;
+ if(Math.abs(x)<35 && z<105)continue;
+ const flowerMat=mat([0x9b8067,0xb6a16c,0x8e9b86,0x8b7182][i%4],.95);
+ const stem=cyl(x,.24,z,.025,.025,.42,mat(0x526b4c),5);
+ sphere(x,.48,z,.09,flowerMat);
+}
+for(let i=0;i<9;i++){
+ const x=-92+i*23,z=96+(i%3)*7;
+ const pillar=box(x,1.4,z,1.0,2.8,.9,rockLight);
+ pillar.rotation.y=(i%2)*.12;
+ cone(x,3.05,z,.7,.55,rock,5);
+}
+// An old watchtower on the ridge, visible from the village road.
+cyl(94,8,151,3.2,3.8,16,rockLight,10);
+cyl(94,16,151,3.5,3.5,.5,wood,10);
+cone(94,19.5,151,4.2,5,mat(0x4b4b46),8);
+for(let x of [-1.4,1.4]){
+ box(94+x,9,147.85,.65,2.5,.15,dark);
+ box(94+x,9,147.75,.34,1.9,.08,windowMat);
+}
 
 // Multi-level castle hill: three broad, rocky terraces with a flat summit.
 const hill1=new THREE.Mesh(new THREE.CylinderGeometry(48,55,2.5,16),rock);addMesh(hill1,0,.95,-10);
@@ -252,6 +295,7 @@ for(let radius of [40,30]){
 // Castle base and main buildings are raised to the summit level.
 const castle=new THREE.Group();scene.add(castle);
 const SUMMIT=6.15; const C=(x,y,z,sx,sy,sz,m=stone)=>box(x,y+SUMMIT,z,sx,sy,sz,m,castle);
+castle.scale.set(1.22,1.0,1.22);
 const T=(x,z,h=15,r=2.2)=>{
  cyl(x,SUMMIT+h/2,z,r,r*1.12,h,stone,10,castle);
  cyl(x,SUMMIT+h*.72,z,r*1.06,r*1.06,.45,gold,10,castle);
@@ -381,6 +425,24 @@ for(let side of [-1,1]){
 }
 for(let x=-4.5;x<=4.5;x+=1.5)C(x,5.15,-27,.85,.35,1.1,stone);
 
+
+// Hand-laid stonework: varied blocks, worn ledges and timber details.
+for(let row=0;row<5;row++){
+ for(let col=0;col<9;col++){
+  const x=-7.2+col*1.8+(row%2)*.35;
+  const z=-15.82;
+  const block=box(x,8.0+row*1.45,z,.72+Math.random()*.35,.22,.12,
+    row%2?rockLight:stone,castle);
+  block.rotation.z=(Math.random()-.5)*.035;
+ }
+}
+for(let side of [-1,1]){
+ for(let i=0;i<8;i++){
+  const x=side*(24+Math.random()*1.2),z=-10+i*3.1;
+  const buttress=box(x,10,z,.7,5.2,1.15,rockLight,castle);
+  buttress.rotation.z=side*.09;
+ }
+}
 // Decorative pennants on the tallest towers.
 for(let x of [-13,13,-5,5]){
  const pole=cyl(x,18+SUMMIT,-19,.07,.07,4,gold,8);
@@ -429,7 +491,7 @@ const motes=[];for(let i=0;i<65;i++){const m=sphere((Math.random()-.5)*58,2+Math
 // Controls: first person by default. V toggles to a third-person inspection view.
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='v')toggleView();});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-let yaw=0,pitch=-.04,thirdPerson=false,joy={x:0,y:0},lookPointer=null,lastX=0,lastY=0,casting=false,projectiles=[];
+let yaw=0,pitch=-.04,thirdPerson=false,joy={x:0,y:0},lookPointer=null,lastX=0,lastY=0,lookStartX=0,lookStartY=0,lookMoved=false,casting=false,projectiles=[];
 const start=document.getElementById('start');
 function showMessage(t){const el=document.getElementById('message');el.textContent=t;el.classList.add('show');clearTimeout(showMessage.timer);showMessage.timer=setTimeout(()=>el.classList.remove('show'),2600);}
 document.getElementById('begin').onclick=()=>{start.style.display='none';showMessage('Welcome, apprentice. The Wizard Clock is watching over the castle.');};
@@ -445,18 +507,27 @@ function cast(){
 addEventListener('mousedown',e=>{if(e.button===0&&start.style.display==='none')cast();});
 document.getElementById('cast').addEventListener('pointerdown',e=>{e.preventDefault();cast();});
 addEventListener('contextmenu',e=>e.preventDefault());
-// Drag anywhere on the 3D view to look around, including on iPad.
+// Reliable look control: drag on the world with a finger, Apple Pencil or mouse.
+renderer.domElement.style.touchAction='none';
 renderer.domElement.addEventListener('pointerdown',e=>{
- if(e.pointerType==='mouse'&&e.button!==2)return;
- lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);
+ if(e.pointerType==='mouse' && e.button!==0 && e.button!==2)return;
+ lookPointer=e.pointerId;lastX=lookStartX=e.clientX;lastY=lookStartY=e.clientY;lookMoved=false;
+ try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
 });
 renderer.domElement.addEventListener('pointermove',e=>{
  if(lookPointer!==e.pointerId)return;
  const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
- yaw-=dx*.0045;pitch=THREE.MathUtils.clamp(pitch-dy*.0035,-1.15,1.05);
+ if(Math.abs(e.clientX-lookStartX)+Math.abs(e.clientY-lookStartY)>5)lookMoved=true;
+ yaw-=dx*.006;
+ pitch=THREE.MathUtils.clamp(pitch-dy*.004,-1.25,1.15);
 });
-function endLook(e){if(lookPointer===e.pointerId)lookPointer=null;}
-renderer.domElement.addEventListener('pointerup',endLook);renderer.domElement.addEventListener('pointercancel',endLook);
+function endLook(e){
+ if(lookPointer!==e.pointerId)return;
+ if(e.type==='pointerup' && e.pointerType==='mouse' && !lookMoved && e.button===0 && start.style.display==='none')cast();
+ lookPointer=null;
+}
+renderer.domElement.addEventListener('pointerup',endLook);
+renderer.domElement.addEventListener('pointercancel',endLook);
 const stick=document.getElementById('stick'),knob=document.getElementById('knob');
 stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);});
 stick.addEventListener('pointermove',e=>{if(!stick.hasPointerCapture(e.pointerId))return;const r=stick.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),max=38;if(len>max){dx=dx/len*max;dy=dy/len*max;}joy.x=dx/max;joy.y=-dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`;});
@@ -505,7 +576,7 @@ function animate(){
   camera.lookAt(player.position.x,player.position.y+1.35,player.position.z);
  }else{
   camera.position.copy(eye);
-  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+  camera.rotation.set(pitch,yaw,0,'YXZ');
  }
  // Clock hands move at a magical accelerated pace.
  const angle=t*.12;
@@ -513,7 +584,7 @@ function animate(){
  clockFront.minute.rotation.z=-angle*12;clockBack.minute.rotation.z=-angle*12;
  wandTip.material.opacity=.7+.3*Math.sin(t*5);
  motes.forEach((m,i)=>{m.position.y+=Math.sin(t+i)*.0018;});
- villagers.forEach(v=>{v.group.position.y=Math.abs(Math.sin(t*1.6+v.phase))*.035;});
+ villagers.forEach(v=>{v.group.position.y=v.baseY+Math.abs(Math.sin(t*1.6+v.phase))*.035;});
  for(let i=projectiles.length-1;i>=0;i--){
   const p=projectiles[i];p.mesh.position.addScaledVector(p.dir,22*dt);p.life+=dt;
   const targetPos=dummy.position.clone().add(new THREE.Vector3(0,2.1,0));
